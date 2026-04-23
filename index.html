@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cacing Karakter: Misi Kebaikan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #D7CCC8;
+            --grid-dark: #8D6E63;
+            --grid-light: #D7CCC8;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Nunito', sans-serif;
+            touch-action: none; /* Mencegah pull-to-refresh di HP */
+        }
+        body {
+            background-color: #4E342E;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+        }
+        h1, h2, .font-fredoka {
+            font-family: 'Fredoka One', cursive;
+        }
+        
+        /* Floating Buttons */
+        .btn-floating {
+            position: absolute;
+            top: 15px;
+            z-index: 50;
+            background: white;
+            border: 3px solid #ccc;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.1s;
+        }
+        .btn-floating:active { transform: scale(0.9); }
+        #btn-home { left: 15px; display: none; }
+        #btn-music { right: 70px; }
+        #btn-fullscreen { right: 15px; }
+
+        /* Game Container */
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 600px;
+            background: #EFEBE9;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #8D6E63, #5D4037);
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* Buttons */
+        .btn {
+            background: #FF9800;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            margin: 10px;
+            font-size: 1.2rem;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #E65100, 0 8px 10px rgba(0,0,0,0.2);
+            transition: all 0.1s;
+            text-transform: uppercase;
+        }
+        .btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #E65100, 0 3px 5px rgba(0,0,0,0.2);
+        }
+        .btn-lvl-1 { background: #4CAF50; box-shadow: 0 5px 0 #2E7D32; }
+        .btn-lvl-2 { background: #2196F3; box-shadow: 0 5px 0 #1565C0; }
+        .btn-lvl-3 { background: #F44336; box-shadow: 0 5px 0 #C62828; }
+
+        /* Game UI */
+        #game-ui {
+            z-index: 5;
+            background: #5D4037;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        #header {
+            padding: 15px 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #4E342E;
+            color: white;
+            font-size: 1.2rem;
+            gap: 20px;
+        }
+        .badge {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-weight: bold;
+        }
+
+        /* Canvas Area */
+        #canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--bg-color);
+            position: relative;
+            padding: 10px;
+        }
+        canvas {
+            background: var(--grid-light);
+            border: 4px solid #3E2723;
+            border-radius: 10px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* Educational Toast Overlay */
+        #toast {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            color: #333;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: 800;
+            font-size: 1rem;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 3px solid #FF9800;
+            transition: top 0.3s, opacity 0.3s;
+            z-index: 20;
+            width: 80%;
+            max-width: 350px;
+        }
+        #toast.hide-toast {
+            top: -100px;
+            opacity: 0;
+        }
+        .toast-good { border-color: #4CAF50 !important; color: #2E7D32 !important; }
+        .toast-bad { border-color: #F44336 !important; color: #C62828 !important; }
+
+        /* Mobile D-Pad Controls */
+        #controls {
+            height: 180px;
+            background: #4E342E;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        .d-pad {
+            position: relative;
+            width: 150px;
+            height: 150px;
+        }
+        .dir-btn {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+        }
+        .dir-btn:active { background: rgba(255,255,255,0.5); transform: scale(0.9); }
+        #btn-up { top: 0; left: 50px; }
+        #btn-down { bottom: 0; left: 50px; }
+        #btn-left { top: 50px; left: 0; }
+        #btn-right { top: 50px; right: 0; }
+
+        @media (min-width: 768px) {
+            #controls { display: none; } /* Sembunyikan D-pad di Desktop */
+            #canvas-container { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Global Floating Buttons -->
+    <button id="btn-home" class="btn-floating" onclick="goHome()">🏠</button>
+    <button id="btn-music" class="btn-floating" onclick="toggleMusic()">🎵</button>
+    <button id="btn-fullscreen" class="btn-floating" onclick="toggleFullscreen()">⛶</button>
+
+    <div id="app">
+        <!-- Main Menu -->
+        <div id="main-menu" class="screen">
+            <h1 class="text-white text-5xl md:text-6xl text-center mb-2 drop-shadow-lg text-shadow">Cacing Karakter</h1>
+            <p class="text-white font-bold text-xl mb-6 bg-black/20 px-4 py-2 rounded-full">Misi Kebaikan 🍎</p>
+            
+            <div class="bg-white/90 p-4 rounded-xl text-center mb-6 max-w-sm mx-4 shadow-lg border-4 border-green-600">
+                <p class="font-bold text-gray-700 mb-2">Instruksi:</p>
+                <p class="text-sm">Bantu cacing memilih makanan! <br>✅ Makan buah (Perilaku Baik) <br>❌ Hindari duri/batu (Perilaku Buruk)</p>
+            </div>
+
+            <h2 class="text-white text-2xl mb-2 font-fredoka drop-shadow-md">Pilih Level:</h2>
+            <button class="btn btn-lvl-1 font-fredoka" onclick="startGame(1)">1. Mudah</button>
+            <button class="btn btn-lvl-2 font-fredoka" onclick="startGame(2)">2. Sedang</button>
+            <button class="btn btn-lvl-3 font-fredoka" onclick="startGame(3)">3. Sulit</button>
+        </div>
+
+        <!-- Game UI -->
+        <div id="game-ui" class="screen hidden">
+            <div id="header" class="font-fredoka">
+                <div class="badge">Level <span id="ui-level">1</span></div>
+                <div class="badge">⭐ <span id="ui-score">0</span></div>
+            </div>
+            
+            <div id="canvas-container">
+                <canvas id="game-canvas"></canvas>
+                <!-- Toast Notification -->
+                <div id="toast" class="hide-toast">Pesan Edukasi</div>
+            </div>
+
+            <!-- Mobile Controls -->
+            <div id="controls">
+                <div class="d-pad">
+                    <div class="dir-btn" id="btn-up" onclick="setDirection(0, -1)">▲</div>
+                    <div class="dir-btn" id="btn-left" onclick="setDirection(-1, 0)">◀</div>
+                    <div class="dir-btn" id="btn-right" onclick="setDirection(1, 0)">▶</div>
+                    <div class="dir-btn" id="btn-down" onclick="setDirection(0, 1)">▼</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over" class="screen hidden">
+            <h1 class="text-white text-5xl mb-2 drop-shadow-lg text-shadow">Game Over!</h1>
+            
+            <div class="bg-white p-6 rounded-2xl text-center shadow-xl border-4 border-yellow-400 max-w-sm mx-4 mb-6">
+                <h2 class="text-2xl font-bold text-green-600 mb-2">Skor Akhir: <span id="final-score">0</span></h2>
+                <p id="final-message" class="text-lg font-bold text-gray-700">Kamu sudah hebat memilih perilaku baik!</p>
+            </div>
+
+            <button class="btn font-fredoka" style="background:#4CAF50; box-shadow: 0 5px 0 #2E7D32;" onclick="goHome()">Main Lagi</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA MATERI EDUKASI ---
+        const goodBehaviors = [
+            { text: "Menolong teman", icon: "🍎", msg: "Hebat! Menolong teman adalah sikap terpuji." },
+            { text: "Berbicara sopan", icon: "🍓", msg: "Bagus! Berbicara sopan membuat orang lain nyaman." },
+            { text: "Berbagi makanan", icon: "🍇", msg: "Luar biasa! Berbagi itu indah." },
+            { text: "Memaafkan", icon: "🍊", msg: "Pintar! Memaafkan tanda hati yang luas." },
+            { text: "Tidak membalas ejekan", icon: "🍉", msg: "Hebat! Kamu bisa mengontrol diri." },
+            { text: "Mengajak bermain", icon: "🍒", msg: "Bagus! Bermain bersama lebih seru." }
+        ];
+
+        const badBehaviors = [
+            { text: "Memukul teman", icon: "💣", msg: "Aduh! Hindari kekerasan fisik ya." },
+            { text: "Mengejek teman", icon: "🦠", msg: "Ups! Mengejek menyakiti perasaan teman." },
+            { text: "Berteriak marah", icon: "🪨", msg: "Coba tarik napas, jangan berteriak." },
+            { text: "Mendorong teman", icon: "🦇", msg: "Hati-hati! Mendorong bisa melukai teman." },
+            { text: "Mengucilkan", icon: "🌑", msg: "Jangan ya, semua berhak punya teman." },
+            { text: "Membalas dendam", icon: "🕷️", msg: "Kekerasan bukan jalan keluar!" }
+        ];
+
+        // --- VARIABEL GAME ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 20;
+        let tileCount = 20; // Default 20x20 grid
+        
+        let snake = [];
+        let dx = 0, dy = 0, nextDx = 0, nextDy = 0;
+        let score = 0, level = 1;
+        let isPlaying = false;
+        
+        let foods = []; 
+        let particles = []; 
+        
+        // Loop & Visual Timers
+        let lastLogicTime = 0;
+        let animFrameId;
+        let glowEndTime = 0;   // Waktu kapan efek glow/hati selesai
+        let writheEndTime = 0; // Waktu kapan efek kepanasan/kunang-kunang selesai
+
+        const levelConfig = {
+            1: { speed: 180, goodCount: 1, badCount: 1 },
+            2: { speed: 130, goodCount: 2, badCount: 3 },
+            3: { speed: 90,  goodCount: 2, badCount: 5 }
+        };
+
+        // --- AUDIO SYSTEM (Web Audio API) ---
+        let audioCtx;
+        let musicEnabled = true;
+        let bgmInterval;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            document.getElementById('btn-music').innerText = musicEnabled ? "🎵" : "🔇";
+            if (musicEnabled && isPlaying) playBGM();
+            else stopBGM();
+        }
+
+        function playTone(freq, type, duration, vol=0.1) {
+            if (!musicEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const SFX = {
+            eatGood: () => {
+                // Suara bayi tertawa (Sintesis)
+                if (!musicEnabled || !audioCtx) return;
+                const times = [0, 0.15, 0.3]; // Ritme ha-ha-ha
+                times.forEach(t => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, audioCtx.currentTime + t);
+                    osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + t + 0.1);
+                    
+                    gain.gain.setValueAtTime(0, audioCtx.currentTime + t);
+                    gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + t + 0.05);
+                    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + t + 0.1);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + t);
+                    osc.stop(audioCtx.currentTime + t + 0.1);
+                });
+            },
+            eatBad: () => {
+                // Suara bayi menangis (Sintesis dengan vibrato)
+                if (!musicEnabled || !audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                
+                osc.frequency.setValueAtTime(700, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 1.2);
+                
+                const lfo = audioCtx.createOscillator();
+                lfo.type = 'sine';
+                lfo.frequency.value = 6; 
+                const lfoGain = audioCtx.createGain();
+                lfoGain.gain.value = 40; 
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+                
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + 0.1);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.2);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(); lfo.start();
+                osc.stop(audioCtx.currentTime + 1.2); lfo.stop(audioCtx.currentTime + 1.2);
+            },
+            gameOver: () => { playTone(300, 'triangle', 0.2, 0.1); setTimeout(() => playTone(250, 'triangle', 0.4, 0.1), 200); }
+        };
+
+        function playBGM() {
+            if (!audioCtx) return;
+            stopBGM();
+            if (!musicEnabled) return;
+            const notes = [261.63, 329.63, 392.00]; 
+            let i = 0;
+            bgmInterval = setInterval(() => {
+                if(!isPlaying) return;
+                playTone(notes[i % notes.length], 'triangle', 0.2, 0.02);
+                i++;
+            }, 600);
+        }
+
+        function stopBGM() {
+            if (bgmInterval) clearInterval(bgmInterval);
+        }
+
+        // --- UTILITAS UI ---
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(e => console.log(e));
+            else if (document.exitFullscreen) document.exitFullscreen();
+        }
+
+        function showToast(msg, type) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.className = type === 'good' ? 'toast-good' : 'toast-bad';
+            
+            toast.classList.remove('hide-toast');
+            if(window.toastTimeout) clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => {
+                toast.classList.add('hide-toast');
+            }, 2500);
+        }
+
+        // --- LOGIKA PERMAINAN ---
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const size = Math.min(container.clientWidth, container.clientHeight) - 20;
+            canvas.width = size;
+            canvas.height = size;
+            drawGame(Date.now()); 
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function goHome() {
+            isPlaying = false;
+            cancelAnimationFrame(animFrameId);
+            stopBGM();
+            document.getElementById('main-menu').classList.remove('hidden');
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('game-over').classList.add('hidden');
+            document.getElementById('btn-home').style.display = 'none';
+        }
+
+        function startGame(selectedLevel) {
+            initAudio();
+            level = selectedLevel;
+            score = 0;
+            dx = 1; dy = 0;
+            nextDx = 1; nextDy = 0;
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            foods = [];
+            particles = [];
+            isPlaying = true;
+            glowEndTime = 0;
+            writheEndTime = 0;
+
+            document.getElementById('ui-level').innerText = level;
+            document.getElementById('ui-score').innerText = score;
+            
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('game-over').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            document.getElementById('btn-home').style.display = 'flex';
+            document.getElementById('toast').classList.add('hide-toast');
+
+            resizeCanvas();
+            spawnFoods();
+            playBGM();
+            
+            lastLogicTime = Date.now();
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function spawnFoods() {
+            foods = [];
+            const config = levelConfig[level];
+            for(let i=0; i<config.goodCount; i++) spawnSingleFood('good');
+            for(let i=0; i<config.badCount; i++) spawnSingleFood('bad');
+        }
+
+        function spawnSingleFood(type) {
+            let newX, newY, onSnake;
+            do {
+                onSnake = false;
+                newX = Math.floor(Math.random() * tileCount);
+                newY = Math.floor(Math.random() * tileCount);
+                
+                snake.forEach(seg => { if(seg.x === newX && seg.y === newY) onSnake = true; });
+                foods.forEach(f => { if(f.x === newX && f.y === newY) onSnake = true; });
+            } while(onSnake);
+
+            const sourceArray = type === 'good' ? goodBehaviors : badBehaviors;
+            const data = sourceArray[Math.floor(Math.random() * sourceArray.length)];
+            
+            foods.push({
+                x: newX, y: newY,
+                type: type,
+                icon: data.icon,
+                msg: data.msg
+            });
+        }
+
+        function setDirection(newDx, newDy) {
+            if (dx !== 0 && newDx !== 0) return;
+            if (dy !== 0 && newDy !== 0) return;
+            nextDx = newDx;
+            nextDy = newDy;
+        }
+
+        document.addEventListener('keydown', e => {
+            if(!isPlaying) return;
+            switch(e.key) {
+                case 'ArrowUp': case 'w': setDirection(0, -1); break;
+                case 'ArrowDown': case 's': setDirection(0, 1); break;
+                case 'ArrowLeft': case 'a': setDirection(-1, 0); break;
+                case 'ArrowRight': case 'd': setDirection(1, 0); break;
+            }
+        });
+
+        function spawnParticles(x, y, type) {
+            for(let i=0; i<10; i++) {
+                particles.push({
+                    x: x, y: y,
+                    dx: (Math.random() - 0.5) * 0.15,
+                    // Hati naik, Bintang turun (gravitasi)
+                    dy: type === 'heart' ? (Math.random() * -0.1 - 0.05) : (Math.random() * 0.2 + 0.05), 
+                    life: 1.0,
+                    type: type
+                });
+            }
+        }
+
+        function updateLogic() {
+            dx = nextDx;
+            dy = nextDy;
+
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                gameOver();
+                return;
+            }
+
+            for (let i = 0; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            snake.unshift(head); 
+
+            let ate = false;
+            for (let i = 0; i < foods.length; i++) {
+                if (head.x === foods[i].x && head.y === foods[i].y) {
+                    ate = true;
+                    const foodData = foods[i];
+                    
+                    if (foodData.type === 'good') {
+                        SFX.eatGood();
+                        score += 10;
+                        glowEndTime = Date.now() + 2000; // Mulai efek glow 2 detik
+                        spawnParticles(head.x, head.y, 'heart');
+                        showToast(foodData.msg, 'good');
+                    } else {
+                        SFX.eatBad();
+                        score -= 5;
+                        writheEndTime = Date.now() + 2000; // Mulai efek kepanasan/meliuk 2 detik
+                        spawnParticles(head.x, head.y, 'star');
+                        showToast(foodData.msg, 'bad');
+                        snake.pop(); 
+                    }
+                    
+                    document.getElementById('ui-score').innerText = score;
+                    
+                    const eatenType = foodData.type;
+                    foods.splice(i, 1);
+                    spawnSingleFood(eatenType);
+                    break;
+                }
+            }
+
+            if (!ate) {
+                snake.pop(); 
+            }
+        }
+
+        function updateVisuals() {
+            particles.forEach(p => {
+                p.x += p.dx;
+                p.y += p.dy;
+                p.life -= 0.03;
+            });
+            particles = particles.filter(p => p.life > 0);
+        }
+
+        function drawGame(now) {
+            if (!ctx) return;
+            const cw = canvas.width;
+            const ch = canvas.height;
+            const cellW = cw / tileCount;
+            const cellH = ch / tileCount;
+
+            const isGlowing = now < glowEndTime;
+            const isWrithing = now < writheEndTime;
+
+            ctx.clearRect(0, 0, cw, ch);
+            for(let row=0; row<tileCount; row++) {
+                for(let col=0; col<tileCount; col++) {
+                    if ((row + col) % 2 === 0) {
+                        ctx.fillStyle = "rgba(141, 110, 99, 0.3)"; 
+                        ctx.fillRect(col * cellW, row * cellH, cellW, cellH);
+                    }
+                }
+            }
+
+            // Gambar Makanan
+            ctx.font = `${cellW * 0.8}px Arial`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            foods.forEach(f => {
+                const pulse = Math.sin(now / 200) * 2; 
+                ctx.fillText(f.icon, f.x * cellW + cellW/2, f.y * cellH + cellH/2 + pulse);
+            });
+
+            // Set efek glow seluruh tubuh jika kondisi terpenuhi
+            if (isGlowing) {
+                ctx.shadowColor = '#FFD700';
+                ctx.shadowBlur = 15;
+            } else if (isWrithing) {
+                ctx.shadowColor = '#FF5252';
+                ctx.shadowBlur = 10;
+            }
+
+            // Gambar Ular
+            snake.forEach((seg, index) => {
+                let renderX = seg.x * cellW + 1;
+                let renderY = seg.y * cellH + 1;
+
+                if (isWrithing) {
+                    // Cacing meliuk-liuk (offset sinus)
+                    let offset = Math.sin(now / 50 + index) * 5;
+                    if (dx !== 0) renderY += offset; 
+                    else renderX += offset; 
+                }
+
+                ctx.fillStyle = index === 0 ? (isWrithing ? "#D32F2F" : "#1B5E20") : (isWrithing ? "#F44336" : "#4CAF50");
+                
+                ctx.beginPath();
+                ctx.roundRect(renderX, renderY, cellW - 2, cellH - 2, 8);
+                ctx.fill();
+                ctx.strokeStyle = isWrithing ? "#B71C1C" : "#2E7D32";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Gambar wajah
+                if (index === 0) {
+                    // Reset shadow untuk menggambar detail wajah agar tidak terlalu kabur
+                    ctx.shadowBlur = 0;
+
+                    let eyeOffset = cellW * 0.2;
+                    let eyeSize = cellW * 0.15;
+                    let pupilSize = cellW * 0.08;
+                    
+                    let e1x, e1y, e2x, e2y;
+                    if(dx === 1) { e1x = renderX + cellW - eyeOffset - 2; e1y = renderY + eyeOffset; e2x = e1x; e2y = renderY + cellH - eyeOffset - 2; }
+                    else if(dx === -1) { e1x = renderX + eyeOffset; e1y = renderY + eyeOffset; e2x = e1x; e2y = renderY + cellH - eyeOffset - 2; }
+                    else if(dy === 1) { e1x = renderX + eyeOffset; e1y = renderY + cellH - eyeOffset - 2; e2x = renderX + cellW - eyeOffset - 2; e2y = e1y; }
+                    else { e1x = renderX + eyeOffset; e1y = renderY + eyeOffset; e2x = renderX + cellW - eyeOffset - 2; e2y = e1y; } 
+
+                    if (isGlowing) {
+                        // Mata menjadi hati
+                        ctx.font = `${cellW * 0.6}px Arial`;
+                        ctx.fillText("❤️", e1x, e1y);
+                        ctx.fillText("❤️", e2x, e2y);
+                    } else if (isWrithing) {
+                        // Mata berkunang-kunang/pusing
+                        ctx.font = `${cellW * 0.8}px Arial`;
+                        ctx.fillText("😵", renderX + cellW/2 - 1, renderY + cellH/2 - 1);
+                    } else {
+                        // Mata normal
+                        ctx.fillStyle = "white";
+                        ctx.beginPath(); ctx.arc(e1x, e1y, eyeSize, 0, Math.PI*2); ctx.fill();
+                        ctx.beginPath(); ctx.arc(e2x, e2y, eyeSize, 0, Math.PI*2); ctx.fill();
+                        
+                        ctx.fillStyle = "black";
+                        ctx.beginPath(); ctx.arc(e1x + (dx*2), e1y + (dy*2), pupilSize, 0, Math.PI*2); ctx.fill();
+                        ctx.beginPath(); ctx.arc(e2x + (dx*2), e2y + (dy*2), pupilSize, 0, Math.PI*2); ctx.fill();
+                    }
+                }
+            });
+
+            // Reset bayangan untuk elemen selanjutnya
+            ctx.shadowBlur = 0;
+
+            // Gambar Particles (Hati atau Bintang)
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                ctx.font = `${cellW * 0.6}px Arial`;
+                ctx.fillText(p.type === 'heart' ? "❤️" : "⭐", p.x * cellW + cellW/2, p.y * cellH + cellH/2);
+            });
+            ctx.globalAlpha = 1.0;
+        }
+
+        // --- RENDER LOOP UTAMA (60 FPS) ---
+        function gameLoop() {
+            if (!isPlaying) return;
+            
+            // Gunakan Date.now() agar selaras dengan waktu efek glow/meliuk
+            let now = Date.now();
+            
+            // Logika game berjalan berdasarkan kecepatan (speed) level
+            if (now - lastLogicTime > levelConfig[level].speed) {
+                updateLogic();
+                lastLogicTime = now;
+            }
+
+            // Visual berjalan setiap frame (mulus)
+            updateVisuals();
+            drawGame(now);
+            
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animFrameId);
+            stopBGM();
+            SFX.gameOver();
+            
+            document.getElementById('final-score').innerText = score;
+            const msgEl = document.getElementById('final-message');
+            if (score > 50) msgEl.innerText = "Luar biasa! Kamu sangat pintar memilih perilaku baik! 🌟";
+            else if (score > 0) msgEl.innerText = "Bagus! Terus berlatih berbuat baik ya! 👍";
+            else msgEl.innerText = "Jangan menyerah! Ingatlah untuk selalu berbuat baik. 💪";
+
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('game-over').classList.remove('hidden');
+        }
+
+        document.body.addEventListener('click', initAudio, { once: true });
+        document.body.addEventListener('touchstart', initAudio, { once: true });
+
+    </script>
+</body>
+</html>
